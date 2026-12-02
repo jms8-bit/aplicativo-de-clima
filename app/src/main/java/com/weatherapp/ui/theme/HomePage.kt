@@ -32,6 +32,8 @@ import com.weatherapp.R
 import com.weatherapp.model.Forecast
 import com.weatherapp.model.MainViewModel
 import java.text.DecimalFormat
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 
 @Composable
 fun HomePage(
@@ -56,33 +58,48 @@ fun HomePage(
                 )
             }
         } else {
-            val weather = viewModel.weather(cityName)
-            Row {
-                AsyncImage(
-                    model = weather.imgUrl,
-                    modifier = modifier.size(140.dp),
-                    error = painterResource(id = R.drawable.loading),
-                    contentDescription = "Imagem"
-                )
-                Column {
-                    Spacer(modifier = modifier.size(12.dp))
-                    Text(text = cityName, fontSize = 28.sp)
-                    Spacer(modifier = modifier.size(12.dp))
-                    Text(text = weather.desc, fontSize = 22.sp)
-                    Spacer(modifier = modifier.size(12.dp))
-                    Text(text = "Temp: " + weather.temp + "℃", fontSize = 22.sp)
+                val city = viewModel.cities.find { it.name == cityName }
+                val icon = if (city?.monitored == true) Icons.Filled.Notifications
+                else Icons.Outlined.Notifications
+                val weather = viewModel.weather(cityName)
+                Row {
+                    AsyncImage(
+                        model = weather.imgUrl,
+                        modifier = modifier.size(140.dp),
+                        error = painterResource(id = R.drawable.loading),
+                        contentDescription = "Imagem"
+                    )
+                    Column {
+                        Spacer(modifier = modifier.size(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = cityName, fontSize = 28.sp)
+                            Spacer(modifier = Modifier.size(12.dp))
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = "Monitorada?",
+                                modifier = Modifier.size(32.dp).clickable {
+                                    city?.let {
+                                        viewModel.update(it.copy(monitored = !it.monitored))
+                                    }
+                                }
+                            )
+                        }
+                        Spacer(modifier = modifier.size(12.dp))
+                        Text(text = weather.desc, fontSize = 22.sp)
+                        Spacer(modifier = modifier.size(12.dp))
+                        Text(text = "Temp: " + weather.temp + "℃", fontSize = 22.sp)
+                    }
                 }
-            }
-            viewModel.forecast(cityName)?.let { forecasts ->
-                LazyColumn {
-                    items(items = forecasts, key = { it.date }) { forecast ->
-                        ForecastItem(forecast, onClick = { })
+                viewModel.forecast(cityName)?.let { forecasts ->
+                    LazyColumn {
+                        items(items = forecasts, key = { it.date }) { forecast ->
+                            ForecastItem(forecast, onClick = { })
+                        }
                     }
                 }
             }
         }
     }
-}
 
 @Composable
 fun ForecastItem(

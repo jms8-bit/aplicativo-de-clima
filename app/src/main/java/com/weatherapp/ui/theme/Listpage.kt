@@ -41,6 +41,8 @@ import com.weatherapp.model.MainViewModel
 import com.weatherapp.ui.theme.CityItem
 import com.weatherapp.model.Weather
 import com.weatherapp.ui.nav.Route
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 
 @Composable
 fun ListPage(modifier: Modifier = Modifier,
@@ -99,6 +101,12 @@ fun CityItem(
                 text = desc,
                 fontSize = 16.sp)
         }
+        Icon(
+            imageVector = if (city.monitored) Icons.Filled.Notifications
+            else Icons.Outlined.Notifications,
+            contentDescription = "Monitorada?",
+            modifier = Modifier.size(32.dp)
+        )
         IconButton(onClick = onClose) {
             Icon(Icons.Filled.Close, contentDescription = "Close")
         }

@@ -47,6 +47,11 @@ import com.weatherapp.model.MainViewModelFactory
 import com.weatherapp.api.WeatherService
 import com.weatherapp.ui.CityDialogViewModelFactory
 import com.weatherapp.ui.CityDialogViewModel
+import android.content.Intent
+import android.os.Build
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.util.Consumer
+import com.weatherapp.monitor.ForecastMonitor
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,13 +63,33 @@ class MainActivity : ComponentActivity() {
             val navController = rememberNavController()
             val currentRoute = navController.currentBackStackEntryAsState()
             val showButton = currentRoute.value?.destination?.hasRoute(Route.List::class) == true
-            val launcher = rememberLauncherForActivityResult(contract =
-                ActivityResultContracts.RequestPermission(), onResult = {} )
+            val launcher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions(),
+                onResult = {}
+            )
             val fbDB = remember { FBDatabase() }
             val weatherService = remember { WeatherService(this) }
+            val monitor = remember { ForecastMonitor(this) }
             val viewModel: MainViewModel = viewModel(
-                factory = MainViewModelFactory(fbDB, weatherService)
+                factory = MainViewModelFactory(fbDB, weatherService, monitor)
             )
+
+            DisposableEffect(Unit) {
+                val listener = Consumer<Intent> { intent ->
+                    viewModel.city = intent.getStringExtra("city")
+                    viewModel.page = Route.Home
+                }
+                addOnNewIntentListener(listener)
+                onDispose { removeOnNewIntentListener(listener) }
+            }
+
+            LaunchedEffect(Unit) {
+                val perms = mutableListOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+                launcher.launch(perms.toTypedArray())
+            }
             val cityDialogVM: CityDialogViewModel = viewModel(
                 factory = CityDialogViewModelFactory(weatherService)
             )
@@ -115,7 +140,6 @@ class MainActivity : ComponentActivity() {
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
-                        launcher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
                         MainNavHost(navController = navController, viewModel = viewModel)
                     }
                     LaunchedEffect(viewModel.page) {

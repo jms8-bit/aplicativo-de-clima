@@ -15,11 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import com.weatherapp.api.toWeather
 import com.weatherapp.api.toForecast
+import com.weatherapp.monitor.ForecastMonitor
 import com.weatherapp.ui.nav.Route
 
 class MainViewModel(
     private val db: FBDatabase,
-    private val service: WeatherService
+    private val service: WeatherService,
+    private val monitor: ForecastMonitor
 ) : ViewModel(), FBDatabase.Listener {
 
     private val _user = mutableStateOf<User?>(null)
@@ -64,24 +66,35 @@ class MainViewModel(
         _user.value = user.toUser()
     }
 
-    override fun onUserSignOut() { }
+    override fun onUserSignOut() {
+        monitor.cancelAll()
+    }
 
     override fun onCityAdded(city: FBCity) {
-        _cities[city.name!!] = city.toCity()
+        val c = city.toCity()
+        _cities[city.name!!] = c
+        monitor.updateCity(c)
     }
 
     override fun onCityUpdated(city: FBCity) {
+        val c = city.toCity()
         _cities.remove(city.name)
-        _cities[city.name!!] = city.toCity()
+        _cities[city.name!!] = c
+        monitor.updateCity(c)
     }
 
     override fun onCityRemoved(city: FBCity) {
         _cities.remove(city.name)
+        monitor.cancelCity(city.toCity())
     }
 
     fun weather(name: String) = _weather.getOrPut(name) {
         loadWeather(name)
         Weather.LOADING
+    }
+
+    fun update(city: City) {
+        db.update(city.toFBCity())
     }
 
     private val _forecast = mutableStateMapOf<String, List<Forecast>?>()
@@ -124,12 +137,13 @@ class MainViewModel(
 
 class MainViewModelFactory(
     private val db: FBDatabase,
-    private val service: WeatherService
+    private val service: WeatherService,
+    private val monitor: ForecastMonitor
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(db, service) as T
+            return MainViewModel(db, service, monitor) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
